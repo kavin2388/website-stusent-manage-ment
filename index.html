@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Student Record Management</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    *{box-sizing:border-box;font-family:'Poppins',sans-serif}
+    body{margin:0;min-height:100vh;background:linear-gradient(135deg,#4facfe,#00f2fe);display:flex;justify-content:center;align-items:center}
+    .container{width:95%;max-width:1100px;background:white;padding:25px;border-radius:20px;display:none}
+    .login{background:white;padding:30px;border-radius:15px;width:320px;text-align:center}
+    input,button{padding:10px;margin:8px 0;width:100%;border-radius:8px;border:none}
+    button{background:#3498db;color:white;font-weight:bold;cursor:pointer}
+    .form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .buttons{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+    .add{background:#2ecc71}.update{background:#f1c40f;color:black}.delete{background:#e74c3c}.view{background:#3498db}
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    th{background:#3498db;color:white}td,th{padding:10px;text-align:center;border-bottom:1px solid #ddd}
+    .message{text-align:center;margin:10px;font-weight:bold}
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login" id="loginBox">
+    <h2>🔐 Login</h2>
+    <input id="user" placeholder="Username">
+    <input id="pass" type="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <p><b>admin / admin</b></p>
+    <p id="loginMsg" class="message" style="color:red;margin-top:6px"></p>
+</div>
+
+<!-- APP -->
+<div class="container" id="app">
+    <button type="button" onclick="logout()" style="float:right;background:#e74c3c">Logout</button>
+    <h2 style="text-align:center">🎓 Student Record Management</h2>
+
+    <div class="form">
+        <input id="sid" placeholder="ID">
+        <input id="sname" placeholder="Name">
+        <input id="dept" placeholder="Department">
+        <input id="marks" type="number" placeholder="Marks">
+    </div>
+
+    <div class="buttons">
+        <button class="add" onclick="addStudent()">Add</button>
+        <button class="view" onclick="viewStudents()">View</button>
+        <button class="update" onclick="updateStudent()">Update</button>
+        <button class="delete" onclick="deleteStudent()">Delete</button>
+    </div>
+
+    <div class="message" id="msg"></div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Dept</th>
+                <th>Marks</th>
+            </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+    </table>
+
+    <h3>📊 Marks Chart</h3>
+    <canvas id="chart"></canvas>
+</div>
+
+<script>
+/* ELEMENT REFERENCES */
+const loginBox = document.getElementById("loginBox");
+const app = document.getElementById("app");
+const loginMsg = document.getElementById("loginMsg");
+
+const userInput = document.getElementById("user");
+const passInput = document.getElementById("pass");
+
+const sid = document.getElementById("sid");
+const sname = document.getElementById("sname");
+const dept = document.getElementById("dept");
+const marks = document.getElementById("marks");
+
+const msg = document.getElementById("msg");
+const tbody = document.getElementById("tbody");
+
+let students = [];
+try{ students = JSON.parse(localStorage.getItem("students")) || []; }catch(e){ students = []; }
+let chart = null;
+
+/* LOGIN FUNCTION */
+function login(){
+    if(userInput.value.trim()==="" || passInput.value.trim()===""){
+        loginMsg.innerText = "⚠️ Enter username & password";
+        return;
+    }
+    // allow any username/password (non-empty)
+    sessionStorage.setItem("login","true");
+    loginBox.style.display="none";
+    app.style.display="block";
+    loginMsg.innerText = "";
+    userInput.value="";
+    passInput.value="";
+    viewStudents();
+}
+
+/* ENTER KEY SUPPORT */
+document.addEventListener("keydown",function(e){
+    if(e.key==="Enter" && loginBox.style.display!=="none"){
+        login();
+    }
+});
+
+/* AUTO LOGIN */
+window.onload = function(){
+    if(sessionStorage.getItem("login")==="true"){
+        loginBox.style.display="none";
+        app.style.display="block";
+        viewStudents();
+    }
+}
+
+/* LOGOUT */
+function logout(){
+    sessionStorage.removeItem("login");
+    app.style.display="none";
+    loginBox.style.display="block";
+}
+
+/* ADD STUDENT */
+function addStudent(){
+    if(!sid.value || !sname.value || !dept.value || !marks.value){ msg.innerText = "⚠️ Fill all fields"; return; }
+    students.push({ id: sid.value, name: sname.value, dept: dept.value, marks: Number(marks.value) });
+    localStorage.setItem("students", JSON.stringify(students));
+    msg.innerText = "✅ Student Added";
+    clearInputs(); viewStudents();
+}
+
+/* VIEW */
+function viewStudents(){
+    tbody.innerHTML = "";
+    students.forEach(s=>{ tbody.innerHTML += `\n        <tr>\n            <td>${s.id}</td>\n            <td>${s.name}</td>\n            <td>${s.dept}</td>\n            <td>${s.marks}</td>\n        </tr>`; });
+    drawChart();
+}
+
+/* UPDATE */
+function updateStudent(){
+    let found=false;
+    students.forEach(s=>{ if(s.id === sid.value){ s.name = sname.value; s.dept = dept.value; s.marks = Number(marks.value); found=true; }});
+    localStorage.setItem("students", JSON.stringify(students));
+    msg.innerText = found ? "✏️ Updated" : "❌ Student Not Found";
+    clearInputs(); viewStudents();
+}
+
+/* DELETE */
+function deleteStudent(){
+    const len = students.length;
+    students = students.filter(s => s.id !== sid.value);
+    localStorage.setItem("students", JSON.stringify(students));
+    msg.innerText = len !== students.length ? "🗑️ Deleted" : "❌ Student Not Found";
+    clearInputs(); viewStudents();
+}
+
+/* CHART */
+function drawChart(){
+    if(students.length === 0){ if(chart) chart.destroy(); return; }
+    const names = students.map(s=>s.name);
+    const marksData = students.map(s=>s.marks);
+    if(chart) chart.destroy();
+    const ctx = document.getElementById("chart"); if(!ctx) return;
+    chart = new Chart(ctx,{ type:"bar", data:{ labels:names, datasets:[{ label:"Marks", data:marksData, backgroundColor:"#3498db" }] } });
+}
+
+/* CLEAR */
+function clearInputs(){ sid.value=""; sname.value=""; dept.value=""; marks.value=""; }
+</script>
+
+</body>
+</html>
